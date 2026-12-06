@@ -305,10 +305,525 @@ function inlineClues(text, choices, pressed) {
     current = found.index + found.value.length;
   }
 }
+// Optional vocabulary support; independent of question scoring and saved progress.
+const caseGlossaries = [
+  [
+    [
+      "el valle",
+      "valley"
+    ],
+    [
+      "la sierra",
+      "mountain range"
+    ],
+    [
+      "el puerto",
+      "port; mountain pass in a mountain context"
+    ],
+    [
+      "el aeródromo",
+      "airfield"
+    ],
+    [
+      "la salida",
+      "departure"
+    ],
+    [
+      "la salida prevista",
+      "scheduled departure"
+    ],
+    [
+      "la duración",
+      "duration / length of time"
+    ],
+    [
+      "el aviso",
+      "notice"
+    ],
+    [
+      "hacia",
+      "towards"
+    ],
+    [
+      "la nieve",
+      "snow"
+    ],
+    [
+      "el ayudante",
+      "helper"
+    ],
+    [
+      "el taller",
+      "workshop"
+    ],
+    [
+      "la tripulación",
+      "crew"
+    ],
+    [
+      "estar listo/a",
+      "to be ready"
+    ],
+    [
+      "aplazar",
+      "to postpone"
+    ],
+    [
+      "el día siguiente",
+      "the following day"
+    ],
+    [
+      "mantener",
+      "to keep / maintain"
+    ]
+  ],
+  [
+    [
+      "el buzón",
+      "postbox"
+    ],
+    [
+      "la batería",
+      "battery"
+    ],
+    [
+      "dejar",
+      "to leave / put"
+    ],
+    [
+      "la caja",
+      "box"
+    ],
+    [
+      "el almacén",
+      "storeroom"
+    ],
+    [
+      "mojado/a",
+      "wet"
+    ],
+    [
+      "recoger",
+      "to collect"
+    ],
+    [
+      "el ensayo",
+      "rehearsal"
+    ],
+    [
+      "la llave",
+      "key"
+    ],
+    [
+      "avisar",
+      "to let someone know"
+    ],
+    [
+      "vacío/a",
+      "empty"
+    ],
+    [
+      "las herramientas",
+      "tools"
+    ],
+    [
+      "la entrada principal",
+      "main entrance"
+    ],
+    [
+      "la puerta lateral",
+      "side door"
+    ],
+    [
+      "la pintura",
+      "paint"
+    ],
+    [
+      "aún",
+      "still / yet"
+    ]
+  ],
+  [
+    [
+      "el pedido",
+      "order"
+    ],
+    [
+      "la estantería",
+      "shelf"
+    ],
+    [
+      "la bufanda",
+      "scarf"
+    ],
+    [
+      "el gorro",
+      "hat"
+    ],
+    [
+      "el juego de mesa",
+      "board game"
+    ],
+    [
+      "el parte",
+      "report"
+    ],
+    [
+      "contener",
+      "to contain"
+    ],
+    [
+      "dorado/a",
+      "gold-coloured"
+    ],
+    [
+      "plateado/a",
+      "silver-coloured"
+    ],
+    [
+      "ligero/a",
+      "light (in weight)"
+    ],
+    [
+      "sobrar",
+      "to be left over"
+    ],
+    [
+      "faltar",
+      "to be missing"
+    ],
+    [
+      "a última hora",
+      "at the last minute"
+    ],
+    [
+      "cancelar",
+      "to cancel"
+    ],
+    [
+      "actualizar",
+      "to update"
+    ],
+    [
+      "la etiqueta",
+      "label"
+    ]
+  ],
+  [
+    [
+      "la previsión",
+      "forecast"
+    ],
+    [
+      "débil",
+      "light / weak"
+    ],
+    [
+      "fuerte",
+      "strong"
+    ],
+    [
+      "flojo/a",
+      "light / weak"
+    ],
+    [
+      "despejado/a",
+      "clear (sky)"
+    ],
+    [
+      "la campanada",
+      "clock chime"
+    ],
+    [
+      "la medianoche",
+      "midnight"
+    ],
+    [
+      "la cuenta atrás",
+      "countdown"
+    ],
+    [
+      "el puente",
+      "bridge"
+    ],
+    [
+      "el túnel",
+      "tunnel"
+    ],
+    [
+      "el peatón",
+      "pedestrian"
+    ],
+    [
+      "la plaza",
+      "square"
+    ],
+    [
+      "el carro de mano",
+      "handcart"
+    ],
+    [
+      "a partir de",
+      "from (a time) onwards"
+    ],
+    [
+      "el croquis",
+      "sketch map"
+    ]
+  ],
+  [
+    [
+      "trasladarse",
+      "to move to another location"
+    ],
+    [
+      "el mercado de abastos",
+      "food market"
+    ],
+    [
+      "el ayuntamiento",
+      "town council"
+    ],
+    [
+      "la lluvia",
+      "rain"
+    ],
+    [
+      "salvo",
+      "except"
+    ],
+    [
+      "el vendedor / la vendedora",
+      "seller"
+    ],
+    [
+      "el sorteo",
+      "lottery draw"
+    ],
+    [
+      "el belén",
+      "nativity scene"
+    ],
+    [
+      "la planta",
+      "floor / storey"
+    ],
+    [
+      "el ascensor",
+      "lift"
+    ],
+    [
+      "el puesto",
+      "stall"
+    ],
+    [
+      "el dulce",
+      "sweet"
+    ],
+    [
+      "el polvorón",
+      "traditional crumbly Christmas sweet"
+    ],
+    [
+      "la artesana",
+      "craftswoman"
+    ],
+    [
+      "el tronco",
+      "log"
+    ],
+    [
+      "las golosinas",
+      "sweets"
+    ],
+    [
+      "apuntarse",
+      "to sign up"
+    ],
+    [
+      "el cartel",
+      "poster / notice"
+    ],
+    [
+      "la inocentada",
+      "practical joke"
+    ],
+    [
+      "la pista de esquí",
+      "ski slope"
+    ]
+  ],
+  [
+    [
+      "el paje / la paje",
+      "royal attendant"
+    ],
+    [
+      "la burrita",
+      "little donkey"
+    ],
+    [
+      "el buzón",
+      "postbox"
+    ],
+    [
+      "la cabalgata",
+      "parade"
+    ],
+    [
+      "la entrega",
+      "delivery / handover"
+    ],
+    [
+      "la cinta",
+      "ribbon"
+    ],
+    [
+      "el juguete",
+      "toy"
+    ],
+    [
+      "quedarse",
+      "to stay / remain"
+    ],
+    [
+      "el plano",
+      "map / plan"
+    ],
+    [
+      "el camino",
+      "path"
+    ],
+    [
+      "la panadería",
+      "bakery"
+    ],
+    [
+      "el encargo",
+      "order"
+    ],
+    [
+      "el bollo",
+      "sweet bun"
+    ],
+    [
+      "el anillo",
+      "ring"
+    ],
+    [
+      "escondido/a",
+      "hidden"
+    ],
+    [
+      "la recogida",
+      "collection"
+    ],
+    [
+      "el relleno",
+      "filling"
+    ],
+    [
+      "la nata",
+      "cream"
+    ],
+    [
+      "la crema",
+      "custard-style cream"
+    ],
+    [
+      "aunque",
+      "although"
+    ]
+  ],
+  [
+    [
+      "soler",
+      "to usually do something"
+    ],
+    [
+      "tapar",
+      "to cover"
+    ],
+    [
+      "la manta",
+      "blanket"
+    ],
+    [
+      "municipal",
+      "run by the town council"
+    ],
+    [
+      "montar",
+      "to put up / assemble"
+    ],
+    [
+      "anunciar",
+      "to announce"
+    ],
+    [
+      "lo previsto",
+      "what was planned"
+    ],
+    [
+      "el retraso",
+      "delay"
+    ],
+    [
+      "el lote",
+      "batch"
+    ],
+    [
+      "el acta",
+      "official written record"
+    ],
+    [
+      "utilizable",
+      "usable"
+    ],
+    [
+      "repartir",
+      "to distribute"
+    ],
+    [
+      "estropeado/a",
+      "spoiled / damaged"
+    ],
+    [
+      "el reenvío",
+      "forwarded message"
+    ],
+    [
+      "anular",
+      "to cancel"
+    ],
+    [
+      "la aceituna",
+      "olive"
+    ],
+    [
+      "a mediodía",
+      "at noon"
+    ],
+    [
+      "desmentir",
+      "to deny / refute"
+    ],
+    [
+      "la cita",
+      "appointment / agreed time"
+    ]
+  ]
+];
+function glossaryHTML(file) {
+  const terms = caseGlossaries[cases.indexOf(file)] || [];
+  return terms.length ? `<details class="document" style="margin-bottom:1rem"><summary style="cursor:pointer;font-weight:700;padding:.5rem 0">Vocabulary help · Glosario (${terms.length})</summary><p>Useful words from this case. Open whenever you need help.</p><dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.6rem;margin:.5rem 0">${terms.map(([es,en])=>`<div><dt lang="es"><strong>${escape(es)}</strong></dt><dd style="margin:0">${escape(en)}</dd></div>`).join('')}</dl></details>` : '';
+}
+
 function displaySources(file, question, active, picked) {
   const choices = active && question.type === 'evidence' ? question.choices : null;
   return `<section class="reading" aria-label="Evidence documents" id="evidence" tabindex="-1">
     <h2>Evidence files</h2>
+    ${glossaryHTML(file)}
     ${file.documents.map(item => `<article class="document" lang="es"><h3>${escape(item.title)}</h3>
       ${item.rows ? `<table aria-label="${escape(item.title)}"><thead><tr>${item.headers.map(text => `<th scope="col">${escape(text)}</th>`).join('')}</tr></thead>
         <tbody>${item.rows.map(row => `<tr>${row.map((text, index) => index ? `<td>${escape(text)}</td>` : `<th scope="row">${escape(text)}</th>`).join('')}</tr>`).join('')}</tbody></table>` :
