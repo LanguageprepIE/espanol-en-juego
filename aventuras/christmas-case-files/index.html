@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c1d">
+  <meta name="description" content="Six Christmas reading investigations for Junior Cycle Spanish.">
+  <title>The Christmas Case Files – Junior Cycle Spanish Detective</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#screen">Skip to content</a>
+  <header class="masthead">
+    <div class="topbar">
+      <a class="brand" href="../"><span aria-hidden="true">❖</span> Español en juego</a>
+      <div class="tools">
+        <label for="support" class="sr-only">Instruction support language</label>
+        <select id="support">
+          <option value="en">English support</option>
+          <option value="ro" lang="ro">Română</option>
+          <option value="sr" lang="sr-Latn">Srpski</option>
+        </select>
+        <button id="sound" type="button" aria-pressed="false">Sound off</button>
+      </div>
+    </div>
+    <div id="sessionBar" hidden class="session-bar">
+      <button id="board" type="button">All cases</button>
+      <span id="sessionCode"></span>
+      <button id="report" type="button">My report</button>
+      <button id="switch" type="button">Switch code</button>
+    </div>
+  </header>
+  <div id="storageNotice" class="notice" role="status" hidden></div>
+  <main id="screen" tabindex="-1">
+    <noscript>Turn on JavaScript in your browser to open the case files and save your report.</noscript>
+  </main>
+  <footer>Ardgillan Community College · 3rd Year Spanish</footer>
+</body>
+</html>
