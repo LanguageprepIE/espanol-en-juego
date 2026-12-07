@@ -19,7 +19,7 @@ export const keyFor = (file, index) => `${file + 1}.${index + 1}`;
 export const status = record => record?.outcome ||
   (record?.attempts.length >= 3 ? 'waiting' : record?.attempts.length ? 'retry' : 'pending');
 export const emptyRecord = () => ({ attempts: [], support: [], transfer: null, outcome: null });
-export const validCode = code => /^3Y-(0[1-9]|[12][0-9])$/.test(code);
+export const validCode = code => code === 'DEMO' || /^3Y-(0[1-9]|[12][0-9])$/.test(code);
 
 export function createSession(code, id, now = new Date()) {
   return {

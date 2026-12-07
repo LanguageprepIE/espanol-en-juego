@@ -182,6 +182,7 @@ function displayLogin() {
             <button type="submit" class="primary">Find my file</button>
           </div>
           <p id="loginMessage" role="status"></p>
+          <p class="subtle">Trying the activity out? Enter <strong>DEMO</strong> to keep your test report separate.</p>
         </form>
         <div id="existing"></div>
         <div data-language>${supportHTML(language, language !== 'en')}</div>
@@ -206,7 +207,7 @@ function displayLogin() {
       event.preventDefault();
       const code = $('#code').value.trim().toUpperCase();
       if (!validCode(code)) {
-        $('#loginMessage').textContent = 'Use the class code your teacher gave you, for example 3Y-01.';
+        $('#loginMessage').textContent = 'Use the class code your teacher gave you, for example 3Y-01, or enter DEMO for a test session.';
         return;
       }
       const book = readBook(code);
