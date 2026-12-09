@@ -1,6 +1,6 @@
 # Operación Regalo Perdido
 
-Actividad individual de 2nd Year Junior Cycle Spanish, pensada para unos 50 minutos. Orientación de aula: 4 minutos para entrar y entender el encargo, 34–37 minutos para las seis primeras misiones, 6–9 minutos para el mensaje y el informe. Los bonus son opcionales. Se puede compartir un informe parcial y retomar la sesión más adelante.
+Actividad individual de 2nd Year Junior Cycle Spanish. La ruta ampliada tiene 70 actividades por nivel. Prevé 35–45 minutos para Christmas Helper y 40–50 para Royal Agent, más el envío a Teams. Son estimaciones a partir de la lectura, la recuperación, la escritura y la revisión. Los tres encargos de Reyes se desbloquean al terminar, junto con los bonus de Royal Agent. Si se acaba la clase, se puede entregar un informe parcial y retomar la sesión. Consulta la [auditoría de la ampliación](AUDITORIA.md) para ver el detalle por misión.
 
 ## Distribución
 
@@ -23,6 +23,6 @@ El informe incluye intentos, aciertos a la primera (con o sin glosario), acierto
 
 El examen y el booklet de revisión cubren casa, tareas, familia, mascotas, descripciones, colegio, aficiones, gustos, horarios y rutina. Las correcciones de los dos grupos muestran un mejor desempeño en asociaciones visuales y lectura familiar, con más apoyo necesario para recuperar los verbos de las tareas sin imágenes, usar pronombre y forma reflexiva juntos y escribir frases detalladas. Las hojas postexamen pasan de orden y selección guiada a comparar horarios, cambiar de persona y responder a un mensaje nuevo.
 
-Christmas Helper usa imágenes, bancos de palabras y tres frases guiadas más un cierre opcional. Royal Agent combina dos fuentes y trabaja varios indicios, oraciones en presente y un mensaje de unas 35–50 palabras. El foco de cambio vocálico es **O → UE**. La forma **se viste** está visible como modelo cuando hace falta. Los retos bonus de rutina, horarios y escritura se pueden completar desde el tablero después de su misión.
+Christmas Helper usa imágenes, bancos de palabras, respuestas tecleadas y producción propia guiada en cada misión. Royal Agent combina documentos y trabaja varios indicios, oraciones en presente y un mensaje final de unas 35–50 palabras. El foco de cambio vocálico es **O → UE**. La forma **se viste** está visible como modelo cuando hace falta. Todos los retos bonus se abren después del desenlace. Si un alumno retoma una partida anterior, puede descargar su primer informe desde el informe actual.
 
 Textos, programas y personajes son originales o ficticios. El español de los glosarios sigue el vocabulario de clase, con el género de los sustantivos y los verbos en infinitivo. Para la parte cultural se consultó [Spain.info, actividades de invierno](https://www.spain.info/en/discover-spain/12-months-12-plans-spain/) y [la cabalgata de Alcoy](https://www.spain.info/en/calendar/three-kings-parade/).
