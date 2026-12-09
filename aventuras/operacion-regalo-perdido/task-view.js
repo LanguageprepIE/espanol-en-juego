@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { wordCount } from './progress.js';
+import { wordCount } from './progress.js?v=2';
 
 export const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
 const label = option => option.icon ? `${icon(option.icon)}<span>${escape(option.label)}</span>` : escape(option);
@@ -15,13 +15,18 @@ function gaps(task, response, disabled) {
       if (i === 0) return `<span>${escape(piece)}</span>`;
       const pos = index++;
       const control = task.type === 'typed'
-        ? `<input id="gap-${pos}" name="gap" type="text" lang="es" maxlength="70" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escape(response[pos] ?? '')}" ${disabled ? 'disabled' : ''}>`
+        ? `<input id="gap-${pos}" name="gap" type="text" lang="${task.lang ?? 'es'}" maxlength="70" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escape(response[pos] ?? '')}" ${disabled ? 'disabled' : ''}>`
         : `<select id="gap-${pos}" name="gap" lang="es" ${disabled ? 'disabled' : ''}><option value="">—</option>${task.banks[pos].map(value => numberSelect(value, response[pos])).join('')}</select>`;
       return `<label class="sr" for="gap-${pos}">Blank ${pos + 1} in sentence: ${escape(line.replaceAll('|', ' blank '))}</label>${control}<span>${escape(piece)}</span>`;
     });
     return `<p>${parts.join('')}</p>`;
   });
-  return `<div class="gaps" lang="es">${lines.join('')}</div>`;
+  return `<div class="gaps" lang="${task.lang ?? 'es'}">${lines.join('')}</div>`;
+}
+
+export function supportHTML(task) {
+  return task.support ? `<details id="task-bank"><summary>Open word bank or example</summary>
+    <p class="details-body">${escape(task.support)}</p></details>` : '';
 }
 
 export function taskFields(task, response, done) {
@@ -48,7 +53,7 @@ export function taskFields(task, response, done) {
         <label for="dispatch">Your message in Spanish</label>
         <textarea id="dispatch" lang="es" maxlength="1200" aria-describedby="words writing-note" ${lock}>${escape(writing)}</textarea>
         <p id="words" class="subtle">${wordCount(writing)} words</p>
-        <p id="writing-note" class="subtle">Use fictional details. Your teacher can read this in the report. The game saves it for review.</p>`;
+        <p id="writing-note" class="subtle">${task.target ? `Aim for ${escape(task.target)}. ` : ''}Use fictional details. Your teacher can read this in the report. The game saves it for review.</p>`;
     }
     case 'guided':
       return `<fieldset class="checks"><legend>Optional sign-off</legend>${task.options.map((item, index) => `

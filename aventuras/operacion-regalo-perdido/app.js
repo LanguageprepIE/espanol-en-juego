@@ -1,11 +1,11 @@
-import { levels, missions } from './missions.js';
+import { levels, missions } from './missions.js?v=2';
 import {
-  bonusKey, completeTask, correct, createSession, feedback, isComplete, mainKey, makeReport,
-  cleanName, outcomes, prefix, recordFor, recovered, reportText, storageKey, validName, wordCount,
-} from './progress.js';
+  allMissionsComplete, completeTask, correct, createSession, feedback, isComplete, makeReport,
+  cleanName, outcomes, prefix, recordFor, recordKey, recovered, reportText, storageKey, upgradeSession, validName, wordCount,
+} from './progress.js?v=2';
 import { icon } from './icons.js';
 import { playCue } from './sound.js';
-import { escape, syncOptions, taskFields } from './task-view.js';
+import { escape, supportHTML, syncOptions, taskFields } from './task-view.js?v=2';
 
 const $ = id => document.getElementById(id);
 const screen = $('screen');
@@ -168,7 +168,7 @@ $('switch').onclick = () => showLogin({ level: state?.level, demo: state?.player
 
 function openSession(player, level) {
   conflict = false;
-  state = readStored(player, level) ?? createSession(player, level);
+  state = upgradeSession(readStored(player, level) ?? createSession(player, level));
   persist();
   $('switch').hidden = false;
   cue('ready');
@@ -210,25 +210,32 @@ function cart() {
 
 function showBoard() {
   const gifts = recovered(state);
-  const next = gifts.indexOf(false);
+  const next = missions.findIndex((_, index) => !isComplete(state, index));
   screen.innerHTML = `<section class="board-header">
     <div class="board-copy">
       <p class="eyebrow">${levels[state.level].title}${state.player.demo ? ' · Demo' : ''}</p>
       <h1 lang="es">El centro de reparto</h1>
       <p><strong lang="es">Samira</strong> <span lang="es">El carro sale esta noche. Necesitamos siete regalos y un mensaje para el próximo equipo.</span></p>
       <p class="subtle">Follow the mission route. Your cart fills as you recover each present.</p>
+      ${state.legacy ? '<p class="subtle">Your earlier results are saved. Open your report for a copy or work through the new activities on the route.</p>' : ''}
       <div class="actions space">${next < 0 ? '<button id="final" class="primary" type="button">Watch the departure</button>' : ''}${bottomLink()}</div>
     </div>${cart()}</section>
     <ol class="route" aria-label="Mission route">${missions.map((mission, index) => {
-      const details = `${icon(mission.icon)}<span><strong lang="es">${index + 1}. ${mission.title}</strong><small>${mission.en} · ${gifts[index] ? 'Complete' : index === next ? 'Ready' : 'Locked'}</small></span>`;
-      return `<li>${gifts[index] || index === next ?
+      const complete = isComplete(state, index);
+      const ready = index === next || gifts[index] || Boolean(state.legacy?.gifts[index - 1]);
+      const details = `${icon(mission.icon)}<span><strong lang="es">${index + 1}. ${mission.title}</strong><small>${mission.en} · ${complete ? 'Complete' : ready ? 'Ready' : 'Locked'}</small></span>`;
+      return `<li>${ready ?
         `<button type="button" data-mission="${index}" class="${index === next ? 'current' : ''}">${details}</button>`
         : `<div class="locked">${details}</div>`}
-        ${gifts[index] && mission[state.level].bonus ? `<button type="button" class="bonus-link" data-bonus="${index}">${isBonusComplete(index) ? 'Review bonus' : 'Optional bonus'}</button>` : ''}
       </li>`;
-    }).join('')}</ol>`;
+    }).join('')}</ol>${bonusSection()}`;
   $('open-report').onclick = () => openReportFrom('board');
   if ($('final')) $('final').onclick = () => go('final');
+  bindRoute();
+  lastGift = -1;
+}
+
+function bindRoute() {
   screen.querySelectorAll('[data-mission], [data-bonus]').forEach(button => {
     button.onclick = () => {
       const optional = Object.hasOwn(button.dataset, 'bonus');
@@ -238,7 +245,18 @@ function showBoard() {
       go('mission', index, Math.max(0, task), optional);
     };
   });
-  lastGift = -1;
+}
+
+function bonusSection() {
+  if (!allMissionsComplete(state)) return '';
+  const choices = missions.map((mission, index) => {
+    const bonus = mission[state.level].bonus;
+    if (!bonus) return '';
+    return `<li><button type="button" data-bonus="${index}">${icon('star')}<span><strong lang="es">${escape(bonus.title ?? mission.title)}</strong>
+      <small>${isBonusComplete(index) ? 'Complete' : 'Optional bonus'}</small></span></button></li>`;
+  }).join('');
+  return `<section class="panel space" id="bonus-section"><h2>After the delivery</h2><p>Choose an optional Three Kings mission.</p>
+    <ul class="route" aria-label="Bonus missions">${choices}</ul></section>`;
 }
 
 function isBonusComplete(index) {
@@ -266,6 +284,7 @@ function current() {
 function initialResponse(task, row) {
   if (task.type === 'write') return row.draft ?? { text: row.writing ?? '', checks: [] };
   if (row.final !== undefined) return row.final;
+  if (row.input) return row.input;
   if (row.attempts.length) return row.attempts.at(-1);
   return ['choice', 'room', 'guided'].includes(task.type) ? null : [];
 }
@@ -274,28 +293,30 @@ function showMission() {
   const { mission, scenario } = current();
   const index = state.task;
   const task = scenario.tasks[index];
-  const key = (state.bonus ? bonusKey : mainKey)(state.mission, index);
+  const key = recordKey(state.level, state.mission, index, state.bonus);
   const row = recordFor(state, state.mission, index, state.bonus);
   const wasComplete = state.bonus ? isBonusComplete(state.mission) : isComplete(state, state.mission);
   let response = initialResponse(task, row);
   const done = Boolean(row.outcome);
+  const heading = state.bonus ? scenario.title ?? mission.title : mission.title;
+  const phase = task.phase ?? ({ match:'Recognise', typed:'Build', blanks:'Build', order:'Apply', guided:'Write', write:'Write' }[task.type] || 'Read');
   screen.innerHTML = `
     <div class="status-line"><button id="board" class="quiet" type="button">← Mission route</button>
-      <p class="eyebrow">${state.bonus ? 'Optional bonus' : `Mission ${state.mission + 1} of ${missions.length}`} · ${index + 1} / ${scenario.tasks.length}</p></div>
+      <p class="eyebrow">${state.bonus ? 'Optional bonus' : `Mission ${state.mission + 1} of ${missions.length}`} · ${escape(phase)} · ${index + 1} / ${scenario.tasks.length}</p></div>
     <section class="mission-context scene">
-      <h1 lang="es">${mission.title}</h1>
-      <p class="character"><strong lang="es">${mission.person}</strong> <span lang="es">${mission.line}</span></p>
+      <h1 lang="es">${escape(heading)}</h1>
+      <p class="character"><strong lang="es">${mission.person}</strong> <span lang="es">${escape(scenario.intro ?? mission.line)}</span></p>
     </section>
     <div class="scene-grid">
       <aside class="panel" aria-label="Mission documents and glossary">
         <h2>Clues and documents</h2>
-        ${scenario.sources.map(sourceHTML).join('')}
+        ${(task.sources ?? scenario.sources).map(sourceHTML).join('')}
         ${glossary(mission)}
         ${mission.culture ? `<details><summary>From the royal logbook</summary><p class="details-body">${escape(mission.culture)}</p></details>` : ''}
       </aside>
       <section class="panel task" aria-label="Your task">
         <form id="task" class="stack" novalidate>
-          <fieldset class="stack"><legend>${escape(task.prompt)}</legend>${taskFields(task, response, done)}</fieldset>
+          <fieldset class="stack"><legend>${escape(task.prompt)}</legend>${supportHTML(task)}${taskFields(task, response, done)}</fieldset>
           <p id="task-error" class="field-error" role="alert" hidden></p>
           <div id="feedback" class="feedback" tabindex="-1" hidden></div>
           <div class="actions">
@@ -343,7 +364,7 @@ function showMission() {
     showFeedback(true);
   }
 
-  $('board').onclick = () => go('board', state.mission, index, false);
+  $('board').onclick = () => go(state.bonus && allMissionsComplete(state) ? 'final' : 'board', state.mission, index, false);
   if ($('previous')) $('previous').onclick = () => go('mission', state.mission, index - 1);
   $('next').onclick = () => {
     if (!row.outcome) return;
@@ -357,12 +378,14 @@ function showMission() {
     } else go('board', state.mission, 0, false);
   };
 
-  $('glossary').addEventListener('toggle', event => {
-    if (event.currentTarget.open && !row.outcome && !row.glossary) {
-      row.glossary = true;
-      storeRow();
-    }
-  });
+  for (const [id, flag] of [['glossary', 'glossary'], ['task-bank', 'bank']]) {
+    $(id)?.addEventListener('toggle', event => {
+      if (event.currentTarget.open && !row.outcome && !row[flag]) {
+        row[flag] = true;
+        storeRow();
+      }
+    });
+  }
 
   $('task').onclick = event => {
     const button = event.target.closest('button');
@@ -393,6 +416,13 @@ function showMission() {
     });
   }
 
+  if (task.type === 'typed' && !done) {
+    $('task').addEventListener('input', () => {
+      row.input = [...$('task').querySelectorAll('[name="gap"]')].map(input => input.value);
+      storeRow();
+    });
+  }
+
   $('task').onsubmit = event => {
     event.preventDefault();
     if (row.outcome || conflict) return;
@@ -405,6 +435,8 @@ function showMission() {
       const signoff = new FormData(event.currentTarget).get('signoff');
       const writing = task.type === 'write' ? $('dispatch').value.trim() : guidedMessage(signoff);
       if (!writing) return reject('Write a message before saving.');
+      const minimum = task.target === '35–50 words' ? 22 : task.target === '3 short sentences' ? 10 : task.target ? 6 : 1;
+      if (wordCount(writing) < minimum) return reject(`Add a little more detail. Write at least ${minimum} words before saving.`);
       row.final = task.type === 'guided' && signoff !== null ? Number(signoff) : null;
       completeTask(row, 'writing', writing);
       finishTask();
@@ -420,7 +452,10 @@ function showMission() {
     row.attempts.push(response);
     if (solved) {
       row.final = response;
-      completeTask(row, prior >= 2 ? 'helped' : row.glossary ? (prior ? 'helped' : 'glossaryCorrect') : prior ? 'retryCorrect' : 'first');
+      const reference = row.glossary || row.bank;
+      const outcome = prior >= 2 || (prior && reference) ? 'helped'
+        : row.glossary ? 'glossaryCorrect' : row.bank ? 'referenceCorrect' : prior ? 'retryCorrect' : 'first';
+      completeTask(row, outcome);
       finishTask();
     } else if (storeRow()) showFeedback(true);
   };
@@ -439,20 +474,18 @@ function guidedMessage(signoff) {
 }
 
 function showReward() {
-  const { mission } = current();
-  const finished = recovered(state).every(Boolean);
+  const { mission, scenario } = current();
+  const finished = allMissionsComplete(state);
   screen.innerHTML = `<section class="board-header">
     <div class="board-copy">
       <p class="eyebrow">${state.bonus ? 'Bonus complete' : 'Present recovered'}</p>
-      <h1 lang="es">${mission.title}</h1>
-      <p class="character"><strong lang="es">${mission.person}</strong> <span lang="es">${mission.payoff}</span></p>
+      <h1 lang="es">${escape(state.bonus ? scenario.title ?? mission.title : mission.title)}</h1>
+      <p class="character"><strong lang="es">${mission.person}</strong> <span lang="es">${state.bonus ? '¡Gracias! Apuntamos tu ayuda en el informe.' : mission.payoff}</span></p>
       <div class="actions space">
         <button id="reward-next" type="button" class="primary">${finished && !state.bonus ? 'Send off the royal cart' : 'Back to the route'} →</button>
-        ${!state.bonus && mission[state.level].bonus && !isBonusComplete(state.mission) ? '<button id="reward-bonus" type="button">Try optional bonus</button>' : ''}
       </div>
     </div>${cart()}</section>`;
-  $('reward-next').onclick = () => go(finished && !state.bonus ? 'final' : 'board', state.mission, 0, false);
-  if ($('reward-bonus')) $('reward-bonus').onclick = () => go('mission', state.mission, 0, true);
+  $('reward-next').onclick = () => go(finished ? 'final' : 'board', state.mission, 0, false);
 }
 
 function practiceHTML(report) {
@@ -473,9 +506,11 @@ function showFinal() {
         <div class="actions space"><button id="open-report" class="primary" type="button">Open your mission report</button><button id="back-route" class="quiet" type="button">Mission route</button></div>
       </div>${cart()}
     </section>
+    ${bonusSection()}
     <section class="panel space"><h2>What to practise next</h2>${practiceHTML(report)}</section>`;
   $('open-report').onclick = () => openReportFrom('final');
   $('back-route').onclick = () => go('board', state.mission, 0, false);
+  bindRoute();
 }
 
 function showReport() {
@@ -484,12 +519,13 @@ function showReport() {
     <p class="eyebrow">${escape(report.name)} · ${escape(report.level)} · ${report.started}</p>
     <h1>Mission report</h1>
     <p><strong>${report.completed}/${report.total} missions complete</strong> · ${report.attempts} checked attempts</p>
-    <p>${report.first} correct first time (${report.independent} without glossary) · ${report.afterRetry} correct after retry without help · ${report.withHelp} correct with help (includes first attempts with glossary) · ${report.model} completed by reviewing the model</p>
+    <p>${report.first} correct first time (${report.independent} without reference help) · ${report.afterRetry} correct after retry without help · ${report.withHelp} correct with help (includes first attempts with reference help) · ${report.model} completed by reviewing the model</p>
     <div class="no-print">
       <p class="subtle">Saved on this device. Share the report with your teacher in Teams.</p>
       <div class="actions">
         <button id="copy" type="button" class="primary">Copy for Teams</button>
         <button id="download" type="button">Download text</button>
+        ${state.legacy ? '<button id="download-legacy" type="button">Download earlier report</button>' : ''}
         <button id="print" type="button">Print / save PDF</button>
         <button id="return-report" class="quiet" type="button">Back to game</button>
       </div>
@@ -528,10 +564,10 @@ function showReport() {
       status('Press and hold the selected text and choose Copy, then paste into Teams.');
     }
   };
-  $('download').onclick = () => {
+  const download = (value, suffix = '') => {
     const link = document.createElement('a');
-    link.download = `Operacion-Regalo-Perdido-${report.name.replace(/[^\p{L}\p{M} .’-]/gu, '-').replaceAll(' ', '-')}.txt`;
-    const url = URL.createObjectURL(new Blob([flattened], { type: 'text/plain;charset=utf-8' }));
+    link.download = `Operacion-Regalo-Perdido-${report.name.replace(/[^\p{L}\p{M} .’-]/gu, '-').replaceAll(' ', '-')}${suffix}.txt`;
+    const url = URL.createObjectURL(new Blob([value], { type: 'text/plain;charset=utf-8' }));
     link.href = url;
     document.body.append(link);
     link.click();
@@ -539,6 +575,8 @@ function showReport() {
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
     status('Check Downloads or Files. You can also copy the report for Teams.');
   };
+  $('download').onclick = () => download(flattened);
+  if ($('download-legacy')) $('download-legacy').onclick = () => download(state.legacy.report, '-original');
   $('print').onclick = () => window.print();
 }
 

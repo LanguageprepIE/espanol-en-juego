@@ -1,10 +1,37 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { chromium, webkit, devices } = require('playwright');
+const { missions } = require('../aventuras/operacion-regalo-perdido/missions.js');
 
 const catalogue = process.env.ADVENTURE_BASE_URL ?? 'http://127.0.0.1:8765/aventuras/';
 const game = new URL('operacion-regalo-perdido/', catalogue).href;
-const testMessage = 'Hola, equipo. La caja roja está en el carro. Nico vuelve a la plaza a las seis y cuarto. Hay que revisar las cartas antes de salir. El carro sale a las seis y media. ¡Gracias por la ayuda!';
+const testMessage = 'Hola, equipo. La caja azul está en el carro. Nico vuelve a la plaza a las seis y media. Hay que revisar las cartas antes de salir. El carro sale a las siete menos cuarto. ¡Gracias por la ayuda!';
+const writing = {
+  easy: [
+    'Me gusta dibujar con mi hermana. Quiero unos lápices.',
+    'En el dormitorio hay un regalo. El regalo está debajo de la cama.',
+    'Me levanto a las siete. Después me ducho.',
+    'Tengo una perra pequeña. Me gusta escuchar música.',
+    'Hay que poner la mesa. Yo saco la basura.',
+    'La música empieza a las cinco en la plaza. Después vamos al colegio.',
+    'La caja azul está al lado de la puerta. Hay que revisar la caja. El carro sale a las seis y media.',
+  ],
+  challenge: [
+    'Elijo los lápices porque a Ada le gusta dibujar. Ya tiene un balón, pero no tiene lápices.',
+    'La caja verde está en el dormitorio, al lado de la cama. La caja roja se queda en el jardín.',
+    'Normalmente Nico se levanta a las siete menos cuarto. Hoy se levanta a las siete y cuarto. Samira se acuesta a las diez.',
+    'Hola, Celia. Te gusta la historia y dibujas con tu amiga. El regalo es para dibujar con ella.',
+    'Yo preparo las cajas. Antes de las seis hay que sacar la basura.',
+    'Salimos a las siete menos cuarto porque esperamos a la segunda caja. Llegamos a las siete menos cinco.',
+    'La caja roja está al lado de la puerta. Antes de salir hay que revisar las cartas.',
+  ],
+};
+const bonusWriting = {
+  0: 'El roscón pequeño se queda en la cocina. Hay que llevar el grande al salón.',
+  1: 'Nos vemos en la plaza a las seis menos cuarto. Samira tiene que estar en el almacén a las seis y cuarto.',
+  3: 'Gracias por los lápices. Me gusta dibujar con mi amiga.',
+  6: 'Normalmente Nico se acuesta a las diez, pero hoy se acuesta a las once.',
+};
 const easy = [
   [['la guitarra', 'el balón', 'los lápices'], 2, ['gusta'], 2],
   [['la cocina', 'el dormitorio', 'el salón'], 2, ['al lado de'], [1, 2, 0]],
@@ -66,41 +93,64 @@ async function easyFeedback(page) {
   assert.match(await page.locator('#feedback').innerText(), /Correct with help/);
 }
 
+function sampleAnswer(task, mission, level, item, optional = false) {
+  if (task.type === 'write') {
+    return optional ? bonusWriting[mission] : mission === 6 && level === 'challenge' && item === 9 ? testMessage : writing[level][mission];
+  }
+  if (optional && mission === 2) return ['vuelve', '12.45'];
+  if (Number.isInteger(Number(task.key)) && !optional) return (level === 'easy' ? easy : challenge)[mission][Number(task.key)];
+  return Array.isArray(task.answer) ? task.answer.map(value => [value].flat()[0]) : task.answer;
+}
+
 async function fullRoute(page, level) {
-  const answers = level === 'easy' ? easy : challenge;
-  for (let mission = 0; mission < answers.length; mission++) {
+  for (const [mission, scene] of missions.entries()) {
     await page.locator(`[data-mission="${mission}"]`).tap();
     assert.equal(await page.locator('#glossary summary').innerText(), 'Spanish–English glossary');
     await checkFit(page);
-    for (let item = 0; item < answers[mission].length; item++) {
+    const tasks = scene[level].tasks;
+    for (const [item, task] of tasks.entries()) {
       if (level === 'easy' && mission === 0 && item === 0) {
         await easyFeedback(page);
       } else {
         if (mission === 0 && item === 1) await page.locator('#glossary summary').tap();
-        if (level === 'challenge' && mission === 6) {
-          await page.locator('#dispatch').fill('Hola, equipo.');
+        if (level === 'easy' && mission === 0 && item === 4) {
+          await page.locator('#task-bank summary').tap();
+          await page.locator('#gap-0').fill('lapi');
           await page.reload();
-          assert.equal(await page.locator('#dispatch').inputValue(), 'Hola, equipo.');
+          assert.equal(await page.locator('#gap-0').inputValue(), 'lapi');
         }
-        await submit(page, answers[mission][item]);
-        const label = (level === 'challenge' && mission === 6) || (level === 'easy' && mission === 6 && item === 3)
-          ? 'Writing saved' : 'Correct first time';
-        assert.match(await page.locator('#feedback').innerText(), new RegExp(label));
+        if (level === 'challenge' && mission === 6 && item === 9) {
+          await submit(page, 'Hola.');
+          assert.match(await page.locator('#task-error').innerText(), /at least 22 words/);
+          await page.reload();
+          assert.equal(await page.locator('#dispatch').inputValue(), 'Hola.');
+        }
+        const response = sampleAnswer(task, mission, level, item);
+        if (level === 'easy' && mission === 0 && item === 4) response[0] = 'lapices';
+        await submit(page, response);
+        const label = ['write', 'guided'].includes(task.type) ? 'Writing saved' : 'Correct first time';
+        assert.match(await page.locator('#feedback').innerText(), new RegExp(label), `${level} ${mission + 1}.${item + 1}: ${task.prompt}`);
       }
       await page.locator('#next').tap();
     }
     assert.equal(await page.locator('.gifts .loaded').count(), mission + 1);
-    if (level === 'challenge' && [2, 5, 6].includes(mission)) {
-      await page.locator('#reward-bonus').tap();
-      const bonus = mission === 2 ? ['vuelve', '12.45'] : mission === 5 ? 0 : 'Nico se acuesta a las diez normalmente, pero hoy se acuesta a las once.';
-      await submit(page, bonus);
-      await page.locator('#next').tap();
-      assert.match(await page.locator('.board-copy').innerText(), /Bonus complete/i);
-      await page.locator('#reward-next').tap();
-      if (mission === 6) await page.locator('#final').tap();
-    } else await page.locator('#reward-next').tap();
+    assert.equal(await page.locator('#bonus-section').count(), 0, 'Bonus stays locked before departure');
+    await page.locator('#reward-next').tap();
   }
   assert.equal(await page.locator('h1').innerText(), '¡Salen los regalos!');
+  assert.equal(await page.locator('#bonus-section button').count(), level === 'easy' ? 3 : 6);
+  for (const [mission, scene] of missions.entries()) {
+    const bonus = scene[level].bonus;
+    if (!bonus) continue;
+    await page.locator(`[data-bonus="${mission}"]`).tap();
+    for (const [item, task] of bonus.tasks.entries()) {
+      await submit(page, sampleAnswer(task, mission, level, item, true));
+      assert.match(await page.locator('#feedback').innerText(), /Correct first time|Writing saved/);
+      await page.locator('#next').tap();
+    }
+    assert.match(await page.locator('.board-copy').innerText(), /Bonus complete/i);
+    await page.locator('#reward-next').tap();
+  }
   assert.match(await page.locator('.badge').innerText(), /Estrella del Reparto Real/);
   await page.locator('#open-report').tap();
   assert.match(await page.locator('.report').innerText(), /7\/7 missions complete/);
@@ -112,7 +162,10 @@ async function fullRoute(page, level) {
   assert.match(report, level === 'easy' ? /Alicia Demo Ruiz/ : /Ciarán O’Sample/);
   assert.doesNotMatch(page.url(), /Alicia|Ciar/);
   assert.match(report, /Correct first time with glossary/);
-  assert.match(report, level === 'challenge' ? /Nico vuelve a la plaza a las seis y cuarto/ : /La caja roja está en el carro\.\nHay que revisar las cartas\.\nEl carro sale a las seis y media\.\n¡Gracias por la ayuda!/);
+  if (level === 'easy') assert.match(report, /Correct first time with word bank/);
+  assert.ok(report.includes(writing[level][0]), 'Mid-route writing appears in the report');
+  assert.ok(report.includes(bonusWriting[0]), 'Bonus writing appears in the report');
+  assert.match(report, level === 'challenge' ? /El carro sale a las siete menos cuarto/ : /La caja roja está en el carro\.\nHay que revisar las cartas\.\nEl carro sale a las seis y media\.\n¡Gracias por la ayuda!/);
   assert.equal(download.suggestedFilename(), `Operacion-Regalo-Perdido-${level === 'easy' ? 'Alicia-Demo-Ruiz' : 'Ciarán-O’Sample'}.txt`);
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
@@ -125,6 +178,59 @@ async function fullRoute(page, level) {
   await page.locator('#return-report').tap();
   await page.reload();
   assert.equal(await page.locator('h1').innerText(), '¡Salen los regalos!');
+}
+
+async function migratedSession(context) {
+  const page = await context.newPage();
+  const oldMessage = 'Texto anterior que se debe conservar en el primer informe.';
+  const oldPlayer = { name: 'Sofía Luna', demo: false };
+  const draftPlayer = { name: 'Pablo Río', demo: false };
+  const date = '2026-12-09T08:30:00Z';
+  const base = { level: 'challenge', created: date, revise: 7, screen: 'final', mission: 6, task: 0, bonus: false };
+  const full = {};
+  for (const [mission, scene] of missions.entries()) {
+    scene.challenge.original.tasks.forEach((task, item) => {
+      full[`m${mission}.${item}`] = task.type === 'write'
+        ? { attempts: [], outcome: 'writing', writing: oldMessage }
+        : { attempts: [task.answer], final: task.answer, outcome: 'first', glossary: false };
+    });
+  }
+  full['b2.0'] = { attempts: [['vuelve', '12:45']], outcome: 'first', final: ['vuelve', '12:45'] };
+  const partial = Object.fromEntries(Object.entries(full).filter(([id]) => !id.startsWith('m6') && !id.startsWith('m0')));
+  partial['m6.0'] = { ...full['m6.0'], writing: undefined, outcome: null, draft: { text: 'Hola, equipo. Borrador anterior.', checks: [0] } };
+  partial['m0.0'] = { attempts: [['la guitarra', 'los lápices', 'el balón']], outcome: null };
+  await page.goto(game);
+  await page.evaluate(({ base, full, partial, oldPlayer, draftPlayer }) => {
+    const prefix = 'espanol-en-juego.operacion-regalo-perdido.v1.';
+    const put = (player, records) => localStorage.setItem(prefix + 'name.' + player.name.toLowerCase() + '.challenge',
+      JSON.stringify({ ...base, player, records }));
+    put(oldPlayer, full);
+    put(draftPlayer, partial);
+  }, { base, full, partial, oldPlayer, draftPlayer });
+
+  await start(page, oldPlayer.name, 'challenge');
+  assert.match(await page.locator('.cart').innerText(), /7 \/ 7/);
+  assert.equal(await page.locator('#bonus-section').count(), 0);
+  await page.locator('#open-report').tap();
+  const event = page.waitForEvent('download');
+  await page.locator('#download-legacy').tap();
+  const file = await event;
+  const text = await fs.readFile(await file.path(), 'utf8');
+  assert.match(text, /Missions completed: 7\/7/);
+  assert.ok(text.includes(oldMessage));
+  assert.match(text, /Bonus 1/);
+  await page.locator('#return-report').tap();
+  await page.locator('[data-mission="0"]').tap();
+  assert.match(await page.locator('.eyebrow').innerText(), /5 \/ 10/);
+  await page.locator('#switch').tap();
+  await start(page, draftPlayer.name, 'challenge');
+  assert.match(await page.locator('.cart').innerText(), /5 \/ 7/);
+  await page.locator('[data-mission="0"]').tap();
+  assert.match(await page.locator('#feedback').innerText(), /Try again/);
+  const moved = await page.evaluate(() => JSON.parse(localStorage.getItem('espanol-en-juego.operacion-regalo-perdido.v1.name.pablo río.challenge')));
+  assert.equal(moved.records['m6.e9'].draft.text, 'Hola, equipo. Borrador anterior.');
+  assert.equal(moved.records['m6.0'].draft.checks[0], 0);
+  await page.close();
 }
 
 async function run(name, engine, viewport) {
@@ -177,13 +283,14 @@ async function run(name, engine, viewport) {
     assert.equal(await page.locator('[name=level]').count(), 1);
     await start(page, 'Ciarán O’Sample', 'challenge');
     await fullRoute(page, 'challenge');
+    await migratedSession(context);
     await page.locator('#switch').tap();
     await page.reload();
     assert.equal(await page.locator('#player-name').inputValue(), '');
     assert.deepEqual(errors, []);
     assert.deepEqual(failedRequests, []);
     assert.ok(traffic.every(url => new URL(url).origin === new URL(game).origin && !/Alicia|Ciar/.test(url)), 'Local names stay out of requests');
-    console.log(`${name}: both levels, 14 missions, 3 bonuses, touch, feedback, demo, resume and export passed`);
+    console.log(`${name}: 140 activities, 9 bonus runs, touch, feedback, demo, migration, resume and export passed`);
   } finally {
     await browser.close();
   }

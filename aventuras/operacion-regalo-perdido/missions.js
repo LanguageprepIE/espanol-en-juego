@@ -1,3 +1,5 @@
+import { expandMission } from './expansion.js?v=2';
+
 const choice = (skill, prompt, options, answer, hint, explain, type = 'choice') =>
   ({ type, skill, prompt, options, answer, hint, explain });
 const multi = (skill, prompt, options, answer, hint, explain) =>
@@ -27,7 +29,7 @@ export const skills = {
   writing: ['Building sentences', 'Read your sentence once for meaning and once for the verb. Link related details with y, pero or porque.'],
 };
 
-export const missions = [
+const originalMissions = [
   {
     title: 'El almacén de los Reyes', en: 'The royal warehouse', icon: 'gift', person: 'Samira',
     line: 'Tenemos una guitarra en la caja de los balones. Hoy las cajas también están despistadas.',
@@ -215,3 +217,5 @@ export const missions = [
     },
   },
 ];
+
+export const missions = originalMissions.map((mission, index) => ({ ...mission, ...expandMission(mission, index) }));

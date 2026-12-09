@@ -1,4 +1,4 @@
-import { levels, missions, skills } from './missions.js';
+import { levels, missions, skills } from './missions.js?v=2';
 
 export const prefix = 'espanol-en-juego.operacion-regalo-perdido.v1.';
 export const mainKey = (mission, task) => `m${mission}.${task}`;
@@ -12,18 +12,49 @@ export function storageKey(player, level) {
 }
 
 export function createSession(player, level, today = new Date()) {
-  return { player, level, created: today.toISOString(), revise: 0, records: {}, screen: 'board', mission: 0, task: 0, bonus: false };
+  return { edition: 2, player, level, created: today.toISOString(), revise: 0, records: {}, screen: 'board', mission: 0, task: 0, bonus: false };
 }
 
-export function recordFor(state, mission, task, bonus) {
-  return state.records[(bonus ? bonusKey : mainKey)(mission, task)] ?? { attempts: [], glossary: false, outcome: null };
+export function recordKey(level, mission, task, bonus) {
+  return bonus ? bonusKey(mission, task) : mainKey(mission, missions[mission][level].tasks[task].key);
+}
+
+const emptyRecord = () => ({ attempts: [], glossary: false, outcome: null });
+
+export function recordFor(state, mission, task, bonus, original = false) {
+  const key = original ? (bonus ? bonusKey(mission, task) : mainKey(mission, task))
+    : recordKey(state.level, mission, task, bonus);
+  return state.records[key] ?? emptyRecord();
 }
 
 export function isComplete(state, index) {
   return missions[index][state.level].tasks.every((_, task) => recordFor(state, index, task, false).outcome);
 }
 
-export const recovered = state => missions.map((_, index) => isComplete(state, index));
+export const recovered = state => missions.map((_, index) => isComplete(state, index) || Boolean(state.legacy?.gifts[index]));
+export const allMissionsComplete = state => missions.every((_, index) => isComplete(state, index));
+
+export function upgradeSession(state) {
+  if (state.edition === 2) return state;
+  const report = makeReport(state, true);
+  const oldWriting = state.level === 'challenge' && state.records[mainKey(6, 0)];
+  if (oldWriting?.draft?.text && !oldWriting.outcome) {
+    const finalIndex = missions[6].challenge.tasks.length - 1;
+    state.records[recordKey('challenge', 6, finalIndex, false)] = {
+      ...emptyRecord(), draft: { text: oldWriting.draft.text, checks: [] },
+    };
+  }
+  state.edition = 2;
+  if (Object.keys(state.records).length) {
+    state.legacy = { gifts: report.missions.map(mission => mission.complete), report: reportText(report) };
+  }
+  // Old mission positions and reward screens refer to the shorter route.
+  // Resume from the board and use the stable records to find the next task.
+  state.screen = 'board';
+  state.bonus = false;
+  return state;
+}
+
 export const wordCount = value => value.trim().split(/\s+/).filter(Boolean).length;
 
 export function normalize(value) {
@@ -54,24 +85,25 @@ export function completeTask(record, support, response) {
   if (response) record.writing = response;
 }
 
-export function makeReport(state) {
+export function makeReport(state, original = false) {
   const missionResults = missions.map((mission, index) => {
     const readTasks = (tasks, optional) => tasks.map((item, task) => {
-      const row = recordFor(state, index, task, optional);
+      const row = recordFor(state, index, task, optional, original);
       return {
         task: task + 1, prompt: item.prompt, skill: item.skill, optional,
         attempts: row.attempts.length, outcome: row.outcome ?? (row.attempts.length ? 'retry' : 'pending'),
-        glossary: row.glossary, writing: row.writing,
+        glossary: row.glossary, bank: Boolean(row.bank), writing: row.writing,
       };
     });
-    const main = readTasks(mission[state.level].tasks, false);
-    const bonus = readTasks(mission[state.level].bonus?.tasks ?? [], true).filter(task => task.outcome !== 'pending');
+    const scenario = original ? mission[state.level].original : mission[state.level];
+    const main = readTasks(scenario.tasks, false);
+    const bonus = readTasks(scenario.bonus?.tasks ?? [], true).filter(task => task.outcome !== 'pending');
     return { title: mission.title, complete: main.every(task => !['retry', 'pending'].includes(task.outcome)), tasks: [...main, ...bonus] };
   });
   const marked = missionResults.flatMap(mission => mission.tasks).filter(item => !item.optional && item.outcome !== 'writing');
   const suggestions = Object.keys(skills).map(key => {
     const group = marked.filter(task => task.skill === key);
-    const weight = group.reduce((sum, task) => sum + ({ retry: 3, model: 3, helped: 2, retryCorrect: 1, glossaryCorrect: 1 }[task.outcome] ?? 0), 0);
+    const weight = group.reduce((sum, task) => sum + ({ retry: 3, model: 3, helped: 2, retryCorrect: 1, glossaryCorrect: 1, referenceCorrect: 1 }[task.outcome] ?? 0), 0);
     return { name: skills[key][0], next: skills[key][1], weight };
   }).filter(item => item.weight > 0).sort((a, b) => b.weight - a.weight);
   if (!suggestions.length && missionResults.every(mission => mission.complete)) {
@@ -83,9 +115,9 @@ export function makeReport(state) {
     completed: missionResults.filter(mission => mission.complete).length,
     total: missions.length,
     attempts: marked.reduce((sum, task) => sum + task.attempts, 0),
-    first: marked.filter(task => ['first', 'glossaryCorrect'].includes(task.outcome)).length,
+    first: marked.filter(task => ['first', 'glossaryCorrect', 'referenceCorrect'].includes(task.outcome)).length,
     independent: marked.filter(task => task.outcome === 'first').length,
-    withHelp: marked.filter(task => ['glossaryCorrect', 'helped'].includes(task.outcome)).length,
+    withHelp: marked.filter(task => ['glossaryCorrect', 'referenceCorrect', 'helped'].includes(task.outcome)).length,
     afterRetry: marked.filter(task => task.outcome === 'retryCorrect').length,
     model: marked.filter(task => task.outcome === 'model').length,
     suggestions: suggestions.slice(0, 3), missions: missionResults,
@@ -94,6 +126,7 @@ export function makeReport(state) {
 
 export const outcomes = {
   first: 'Correct first time', glossaryCorrect: 'Correct first time with glossary',
+  referenceCorrect: 'Correct first time with word bank or example',
   retryCorrect: 'Correct after retry', helped: 'Correct with help', model: 'Completed by reviewing the model',
   writing: 'Writing saved for teacher review', retry: 'Retry pending', pending: 'Pending',
 };
@@ -102,8 +135,8 @@ export function reportText(report) {
   const lines = [
     `Operación Regalo Perdido · ${report.name}${report.demo ? ' (demo)' : ''} · ${report.level}`,
     report.started, `Missions completed: ${report.completed}/${report.total}`, `Checked attempts: ${report.attempts}`,
-    `Correct first time: ${report.first} (${report.independent} without glossary)`,
-    `Correct after retry without help: ${report.afterRetry}`, `Correct with help: ${report.withHelp} (includes first attempts with glossary)`,
+    `Correct first time: ${report.first} (${report.independent} without reference help)`,
+    `Correct after retry without help: ${report.afterRetry}`, `Correct with help: ${report.withHelp} (includes first attempts with reference help)`,
     `Completed by reviewing the model: ${report.model}`,
   ];
   for (const mission of report.missions) {
