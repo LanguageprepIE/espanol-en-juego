@@ -105,7 +105,7 @@ legend { font-weight:750; max-width:100%; }
 .route small { display:block; color:var(--faint); font-weight:500; }
 .bonus-link { margin:.4rem 0 0; font-size:.88rem; width:100%; }
 .space { margin-top:1.25rem; }
-.mission-context { margin-bottom:.8rem; padding:.95rem 1.1rem; border:1px solid var(--border); border-radius:.9rem; background:var(--panel); }
+.mission-context { margin:.6rem 0 .8rem; padding:.95rem 1.1rem; border:1px solid var(--border); border-radius:.9rem; background:var(--panel); }
 .mission-context h1 { margin:.22rem 0 .4rem; }
 .mission-context p:last-child { margin-bottom:0; }
 .character { display:flex; gap:.75rem; align-items:baseline; }
