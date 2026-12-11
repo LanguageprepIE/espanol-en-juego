@@ -2,7 +2,9 @@ import { el, button } from './dom.js';
 import { openStudio } from './studio.js';
 import { setupPostcardExport } from './postcard-export.js';
 
-export function startVillage({ missions, bonus, key, levels, languageSupport, allowModelAnswers = false }) {
+export function startVillage({
+  missions, bonus, key, levels, languageSupport, allowModelAnswers = false, allowWordOrderHelp = false
+}) {
   const schedule = [...missions, ...bonus];
   const coreTotal = missions.reduce((total, mission) => total + mission.easy.length, 0);
   const lesson = document.querySelector('#lesson');
@@ -290,7 +292,7 @@ export function startVillage({ missions, bonus, key, levels, languageSupport, al
 
     function canRebuild(item) {
       // The festival's full Spanish sentence models start with a capital letter.
-      return allowModelAnswers && !item.choices && !item.tiles &&
+      return allowWordOrderHelp && !item.choices && !item.tiles &&
         /^\p{Lu}/u.test(item.answers[0]) && item.answers[0].split(' ').length >= 4;
     }
 
@@ -364,7 +366,10 @@ export function startVillage({ missions, bonus, key, levels, languageSupport, al
         draft.answers = fields.map(({item},number) => {
           if (isCorrect(item,draft.answers[number])) return draft.answers[number];
           const answer = item.answers[0];
-          return item.tiles ? [...item.tiles].sort((a,b) => answer.indexOf(a) - answer.indexOf(b)) : answer;
+          if (!item.tiles) return answer;
+          const sentence = ' ' + answer + ' ';
+          const position = tile => sentence.indexOf(' ' + tile + ' ');
+          return [...item.tiles].sort((a,b) => position(a) - position(b));
         });
         draft.assisted = true;
         state.drafts[exerciseId] = draft;

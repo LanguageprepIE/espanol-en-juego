@@ -7,6 +7,7 @@ startVillage({
   bonus,
   languageSupport,
   allowModelAnswers: true,
+  allowWordOrderHelp: true,
   key: 'espanol-en-juego:christmas-village-builder-jc:v1',
   levels: { easy: 'Guided', intermediate: 'Challenge' }
 });
