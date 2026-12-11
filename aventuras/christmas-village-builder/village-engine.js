@@ -2,7 +2,7 @@ import { el, button } from './dom.js';
 import { openStudio } from './studio.js';
 import { setupPostcardExport } from './postcard-export.js';
 
-export function startVillage({ missions, bonus, key, levels }) {
+export function startVillage({ missions, bonus, key, levels, languageSupport, allowModelAnswers = false }) {
   const schedule = [...missions, ...bonus];
   const coreTotal = missions.reduce((total, mission) => total + mission.easy.length, 0);
   const lesson = document.querySelector('#lesson');
@@ -112,6 +112,9 @@ export function startVillage({ missions, bonus, key, levels }) {
     const exerciseId = id(index,step);
     const draft = state.drafts[exerciseId] ?? { answers: [], attempts: 0 };
     const solved = done(index,step);
+    const supportLanguage = easy && languageSupport && Object.keys(languageSupport).includes(state.supportLanguage)
+      ? languageSupport[state.supportLanguage] : null;
+    const translation = supportLanguage?.missions[index];
     const eyebrow = el('p', (index < missions.length ? 'Mission ' + (index+1) + ' of ' + missions.length : 'Bonus mission') +
       ' · ' + (easy ? 'Activity ' : 'Actividad ') + (step+1) + ' / ' + tasks(index).length, 'eyebrow');
     const heading = el('h2', mission.title);
@@ -119,16 +122,44 @@ export function startVillage({ missions, bonus, key, levels }) {
     heading.lang = 'es';
     heading.tabIndex = -1;
     const reference = el('details','','reference');
-    reference.open = step === 0 && easy;
+    reference.open = easy && (step === 0 || Boolean(translation));
     const gloss = el('dl');
-    for (const [spanish,english] of mission.glossary) {
+    for (const [position,[spanish,english]] of mission.glossary.entries()) {
       const term = el('dt',spanish);
       term.lang = 'es';
-      gloss.append(term, el('dd',english));
+      const meaning = el('dd',translation?.glossary[position] ?? english);
+      if (translation) meaning.lang = state.supportLanguage;
+      gloss.append(term, meaning);
     }
     reference.append(el('summary',easy ? 'Example and bilingual glossary' : 'Modelo y glosario'),
       el('p', mission.model,'model'), gloss);
-    lesson.replaceChildren(eyebrow, heading, reference);
+    lesson.replaceChildren(eyebrow, heading);
+    if (easy && languageSupport) {
+      const label = el('label','Language support / Jezička podrška / Ajutor lingvistic');
+      const select = el('select');
+      select.add(new Option('English',''));
+      for (const [code,language] of Object.entries(languageSupport)) {
+        const option = new Option(language.name,code);
+        option.lang = code;
+        select.add(option);
+      }
+      select.value = supportLanguage ? state.supportLanguage : '';
+      select.onchange = () => {
+        state.supportLanguage = select.value;
+        save();
+        renderLesson();
+        lesson.querySelector('select').focus();
+      };
+      label.append(select);
+      lesson.append(label);
+    }
+    lesson.append(reference);
+    const postcardSupport = document.querySelector('#postcard-language-support');
+    if (postcardSupport) {
+      postcardSupport.hidden = !supportLanguage;
+      postcardSupport.lang = supportLanguage ? state.supportLanguage : 'en';
+      postcardSupport.textContent = supportLanguage?.postcard ?? '';
+    }
     if (mission.reading) {
       const reading = el('div','','reading');
       reading.lang = 'es';
@@ -240,19 +271,116 @@ export function startVillage({ missions, bonus, key, levels }) {
       else document.querySelector('#postcard-title').focus();
     },actions,'primary');
     next.hidden = !solved;
-    if (solved) feedback.textContent = (easy ? 'Complete. ' : 'Actividad completada. ') + exercise.hint;
+    if (solved) {
+      const completedMessage = draft.assisted
+        ? (easy ? 'Completed with model answers. ' : 'Completado con respuestas modelo. ')
+        : (easy ? 'Complete. ' : 'Actividad completada. ');
+      feedback.textContent = completedMessage + exercise.hint;
+    }
     if (step > 0) button(easy ? 'Previous' : 'Anterior', () => pickMission(index,step-1),actions);
     form.append(actions,hint,feedback);
-    lesson.append(prompt,form);
+    lesson.append(prompt);
+    if (translation) {
+      const guidance = el('p',translation.instructions[step],'model');
+      guidance.lang = state.supportLanguage;
+      lesson.append(guidance);
+    }
+    lesson.append(form);
     if (focus) heading.focus();
+
+    function canRebuild(item) {
+      // The festival's full Spanish sentence models start with a capital letter.
+      return allowModelAnswers && !item.choices && !item.tiles &&
+        /^\p{Lu}/u.test(item.answers[0]) && item.answers[0].split(' ').length >= 4;
+    }
+
+    function isCorrect(item, value) {
+      const text = Array.isArray(value) ? value.join(' ') : value;
+      return item.answers.some(answer => normalize(answer) === normalize(text ?? ''));
+    }
+
+    let assistance;
+    if (allowModelAnswers && !solved) {
+      assistance = el('details','','reference');
+      assistance.hidden = draft.attempts < 3;
+      const summary = el('summary', supportLanguage?.help ?? (easy ? 'Stuck? Review model answers' : '¿Te has atascado? Mira las respuestas modelo'));
+      if (supportLanguage) summary.lang = state.supportLanguage;
+      const instruction = el('p', supportLanguage?.review ?? (easy
+        ? 'Compare these with your answers. You can try again or use the models to move on.'
+        : 'Compara estas respuestas con las tuyas. Puedes volver a intentarlo o usar los modelos y seguir.'));
+      if (supportLanguage) instruction.lang = state.supportLanguage;
+      const models = el('ol');
+      function refreshModels() {
+        const entries = [];
+        fields.forEach(({item,control},number) => {
+          if (isCorrect(item,draft.answers[number])) return;
+          const answer = item.answers[0];
+          const entry = el('li', item.label);
+          if (canRebuild(item) && control) {
+            const words = answer.split(' ');
+            const assembled = el('p','','assembled');
+            assembled.setAttribute('aria-live','polite');
+            const bank = el('div','','actions');
+            const chosen = [];
+            const shuffled = mixed(words, (index+1)*17 + step*5 + number);
+            if (shuffled.join(' ') === answer) shuffled.push(shuffled.shift());
+            const tokens = shuffled.map(word => button(word, event => {
+              const token = event.currentTarget;
+              token.disabled = true;
+              chosen.push(word);
+              assembled.textContent = chosen.join(' ');
+              if (chosen.length === words.length) {
+                control.value = assembled.textContent;
+                control.oninput();
+                check.focus();
+              } else {
+                tokens.find(node => !node.disabled)?.focus();
+              }
+            },bank));
+            const clear = button(supportLanguage?.clear ?? (easy ? 'Clear words' : 'Borrar palabras'), () => {
+              chosen.length = 0;
+              assembled.textContent = '';
+              tokens.forEach(token => { token.disabled = false; });
+              tokens[0].focus();
+            },bank);
+            if (supportLanguage) clear.lang = state.supportLanguage;
+            const orderHelp = el('p',supportLanguage?.order ?? (easy ? 'Put the words in order.' : 'Ordena las palabras.'));
+            if (supportLanguage) orderHelp.lang = state.supportLanguage;
+            entry.append(orderHelp,assembled,bank);
+          } else {
+            entry.append(el('p',answer));
+          }
+          entries.push(entry);
+        });
+        models.replaceChildren(...entries);
+      }
+      assistance.addEventListener('toggle', () => {
+        if (assistance.open) refreshModels();
+      });
+      assistance.append(summary,instruction,models);
+      const continueLabel = supportLanguage?.continue ?? (easy ? 'Use model answers and continue' : 'Usar respuestas modelo y continuar');
+      const continueButton = button(continueLabel, () => {
+        if (draft.attempts < 3 || done(index,step)) return;
+        draft.answers = fields.map(({item},number) => {
+          if (isCorrect(item,draft.answers[number])) return draft.answers[number];
+          const answer = item.answers[0];
+          return item.tiles ? [...item.tiles].sort((a,b) => answer.indexOf(a) - answer.indexOf(b)) : answer;
+        });
+        draft.assisted = true;
+        state.drafts[exerciseId] = draft;
+        completeActivity();
+        renderLesson();
+        lesson.querySelector('.lesson-actions button.primary:not([hidden])')?.focus();
+      },assistance);
+      if (supportLanguage) continueButton.lang = state.supportLanguage;
+      form.append(assistance);
+    }
 
     form.onsubmit = event => {
       event.preventDefault();
       if (done(index,step)) return;
       const answers = draft.answers.map(value => Array.isArray(value) ? value.join(' ') : value);
-      const results = fields.map(({item},number) => item.answers.some(answer =>
-        normalize(answer) === normalize(answers[number] ?? '')
-      ));
+      const results = fields.map(({item},number) => isCorrect(item,draft.answers[number]));
       if (answers.some(answer => !answer.trim())) {
         feedback.textContent = easy ? 'Give every answer a try before checking.' : 'Intenta responder a todas las preguntas.';
         fields[answers.findIndex(answer => !answer.trim())].group.querySelector('input, button')?.focus();
@@ -266,18 +394,25 @@ export function startVillage({ missions, bonus, key, levels }) {
         const correct = results[number];
         if (!correct && control) control.setAttribute('aria-invalid','true');
         else control?.removeAttribute('aria-invalid');
-        const reminder = draft.attempts >= 3 ? (easy ? ' Try this model: ' : ' Prueba con este modelo: ') + item.answers[0] : '';
+        const reminder = draft.attempts >= 3 && !canRebuild(item) ? (easy ? ' Try this model: ' : ' Prueba con este modelo: ') + item.answers[0] : '';
         examples.textContent = correct ? (easy ? '✓ Correct' : '✓ Correcto') :
           (easy ? '↻ Try this one again.' : '↻ Revisa esta respuesta.') + reminder;
         group.dataset.result = correct ? 'correct' : 'retry';
       });
       if (!allCorrect) {
         feedback.textContent = (easy ? 'Keep the correct answers and try again. ' : 'Conserva los aciertos y vuelve a intentarlo. ') + exercise.hint;
+        if (assistance) assistance.hidden = draft.attempts < 3;
+        if (assistance?.open) assistance.open = false;
         fields[results.indexOf(false)].group.querySelector('input, button:not(:disabled)')?.focus();
         save();
         return;
       }
 
+      completeActivity();
+    };
+
+    function completeActivity() {
+      if (assistance) assistance.hidden = true;
       const groups = rewardGroups(mission);
       const previous = groups.reduce((total,group) => total + unlocked(group), 0);
       state.results[exerciseId] = true;
@@ -293,7 +428,7 @@ export function startVillage({ missions, bonus, key, levels }) {
       postcard.reset();
       studio.unlockChanged(reward ? groups[0] : null);
       updateModel();
-    };
+    }
   }
 
   const features = {
