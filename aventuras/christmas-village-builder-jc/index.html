@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build a Christmas village as you complete five Junior Cycle Spanish missions. A standalone 3rd Year adventure.">
+  <title>Christmas Village Builder · 3rd Year – El festival de Villa Estrella</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../christmas-village-builder/village.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="header-inner">
+      <a href="../">← Español en juego</a>
+      <span class="class-label">Ardgillan Community College · 3rd Year Spanish</span>
+      <h1>Christmas Village Builder · 3rd Year</h1>
+      <p lang="es">El festival de Villa Estrella</p>
+    </div>
+  </header>
+  <main>
+    <section class="card welcome" id="welcome" aria-labelledby="welcome-title">
+      <div>
+        <h2 id="welcome-title">Organise the Christmas festival</h2>
+        <p>The Christmas festival is tomorrow and snow is on the way. Work individually. Read the notices, organise the festival and build the village as you go.</p>
+        <ol>
+          <li>Choose the level your teacher assigned.</li>
+          <li>Read both sources when you see two notices. Check each activity and use a hint if you get stuck. Try the extra missions if you finish early.</li>
+          <li>With five minutes left, name your village, write in Spanish and download your postcard. Attach the PNG to your Teams assignment and select <strong>Turn in</strong>. You can submit it even if you are still building.</li>
+        </ol>
+        <p class="muted">Your work saves in this browser. Keep using the same computer and browser profile to resume. Use an invented village name.</p>
+        <div class="actions">
+          <button class="primary" type="button" data-level="easy">Guided</button>
+          <button type="button" data-level="intermediate">Challenge</button>
+        </div>
+      </div>
+      <img src="../christmas-village-builder/assets/cover.webp" alt="Illustrated snow globe with a Christmas village" width="480" height="400">
+    </section>
+    <div id="game" hidden>
+      <div class="overview card">
+        <div>
+          <p id="level" class="eyebrow"></p>
+          <strong id="progress-text"></strong>
+          <progress id="progress" aria-label="Core activities complete"></progress>
+        </div>
+        <div class="overview-actions">
+          <a class="button primary" href="#postcard">Go to postcard</a>
+          <details class="help">
+            <summary>Class instructions</summary>
+            <p>Complete five festival missions and build as you go. There are two optional extras. With five minutes left, prepare and download your postcard and turn it in on Teams.</p>
+            <button id="restart" type="button">Start a new village</button>
+          </details>
+        </div>
+      </div>
+      <p id="save-status" role="status" hidden></p>
+      <nav id="missions" class="mission-nav" aria-label="Missions"></nav>
+      <div class="workspace">
+        <div>
+          <section id="lesson" class="card lesson" aria-labelledby="task-title"></section>
+          <section id="postcard" class="card postcard" aria-labelledby="postcard-title">
+            <h2 id="postcard-title" tabindex="-1">Your Teams postcard</h2>
+            <label for="village-name">Village name <span lang="es">· Nombre del pueblo</span></label>
+            <input id="village-name" type="text" maxlength="64" placeholder="e.g. Villa Estrella">
+            <label for="description">Describe your village in Spanish</label>
+            <p id="description-help">Write 3–4 sentences. Say what is in your village, name one festival event, give its time and add a reason or a rule.</p>
+            <textarea id="description" rows="4" maxlength="300" placeholder="En mi pueblo hay…" aria-describedby="description-help description-model"></textarea>
+            <p id="description-model" lang="es"></p>
+            <button id="use-model" type="button">Use model as a starting point</button>
+            <p><strong>Teams:</strong> Prepare your postcard, download the PNG, attach it to the assignment and select <strong>Turn in</strong>.</p>
+            <div id="export-actions" class="actions"></div>
+          </section>
+        </div>
+        <section class="card studio" aria-labelledby="studio-title">
+          <h2 id="studio-title" lang="es">Tu bola de nieve</h2>
+          <div id="studio"></div>
+        </section>
+      </div>
+    </div>
+    <noscript>Turn on JavaScript in Chrome or Edge to open the adventure.</noscript>
+  </main>
+</body>
+</html>
