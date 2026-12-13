@@ -71,3 +71,7 @@ small,.muted{color:var(--muted)}
 .gallery-item p{overflow-wrap:anywhere}
 .prompts{padding-left:20px}
 @media(max-width:760px){.workspace,.hero{grid-template-columns:1fr}.preview{position:static}.hero .canvas{max-width:480px}.top-inner{align-items:flex-start}.top .actions{justify-content:flex-end}.controls{grid-template-columns:1fr}}
+#support-picker{display:flex;align-items:center;gap:8px}
+#support-picker label{margin:0;font-size:.82rem}
+#support-language{width:auto;min-height:35px;padding:5px 8px;font-size:.85rem}
+@media(max-width:440px){#support-picker{flex-wrap:wrap;justify-content:flex-end}}
