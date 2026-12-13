@@ -278,7 +278,7 @@ function toIng(english) {
 
 function makeSentence(start, part) {
   return [`${start[0]} ${part[0]}.`, `${start[1]} ${start[0] === 'Tengo ganas de' ? toIng(part[1]) : part[1]}.`,
-    start[2] || part[2] ? `${start[2] || start[0]} ${part[2] || part[0]}.` : undefined];
+    start[2] || part[2] ? `${start[2] || start[0]} ${part[2] || part[0]}.` : undefined, {start,part}];
 }
 
 function languageFor(card, stage) {
@@ -294,10 +294,10 @@ function languageFor(card, stage) {
     const subject = subjects[Number(card.subject)];
     const specific = teacher && card.subject !== '' && subject ? subjectNotes[subject[0]] : null;
     const subjectParts = specific ? [
-      [`ayudarme a ${specific[0]}`, `helping me with ${specific[1]}`],
-      [`hacer que las clases de ${subject[0]} sean interesantes`, `making ${subject[1]} lessons interesting`]
+      [`ayudarme a ${specific[0]}`, `helping me with ${specific[1]}`, null, {subjectHelp:specific[1]}],
+      [`hacer que las clases de ${subject[0]} sean interesantes`, `making ${subject[1]} lessons interesting`, null, {subjectWord:subject[1]}]
     ] : teacher && card.subject === 'other' && card.otherSubject.trim() ?
-      [[`ayudarme en clase de ${card.otherSubject.trim()}`, 'helping me with this subject in class']] : [];
+      [[`ayudarme en clase de ${card.otherSubject.trim()}`, 'helping me with this subject in class', null, {otherSubject:true}]] : [];
     const thankParts = [...subjectParts, ...(teacher ? teacherThanks : []), ...thanks];
     const likes = affection[card.recipient];
     const year = [...memories[card.recipient], ...sharedMemories];

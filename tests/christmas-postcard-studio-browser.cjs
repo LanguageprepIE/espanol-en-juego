@@ -75,11 +75,24 @@ async function run(browser,url,contextOptions={}) {
   page.on('request',req=>{if (!req.url().startsWith(new URL(url).origin)) outside.push(req.url());});
   await page.goto(url.replace(basePath,'/aventuras/'));
   await page.locator('a[href="christmas-postcard-studio/"]').click();
+  const support=page.locator('#support-language');
+  assert.equal(await support.inputValue(),'en');
+  assert.deepEqual(await support.locator('option').allTextContents(),['English','Srpski','Română']);
+  await support.selectOption('ro');
+  assert.equal(await page.locator('html').getAttribute('lang'),'ro');
+  assert.match(await page.locator('main').innerText(),/Scrie o felicitare în spaniolă/);
   await by(page,'start').click();
+  assert.match(await page.locator('.lesson').innerText(),/Gândește-te la cineva/);
+  await by(page,'hint').click();
+  assert.match(await page.locator('.practice .feedback').innerText(),/Uită-te la terminație/);
+  await support.selectOption('sr-Latn');
+  assert.match(await page.locator('.practice .feedback').innerText(),/Pogledaj završetak/);
+  assert.equal(await page.locator('html').getAttribute('lang'),'sr-Latn');
+  await support.selectOption('en');
   await by(page,'next').click();
   assert.match(await page.locator('#notice').innerText(),/Finish the practice/);
   const missed=page.getByRole('button',{name:'Mamá',exact:true});
-  for (let i=0;i<3;i++) await missed.click();
+  for (let i=0;i<2;i++) await missed.click();
   await by(page,'model').click();
   await page.getByRole('button',{name:'Srta. Walsh',exact:true}).click();
   await page.locator('#recipient').selectOption('teacher');
@@ -101,6 +114,12 @@ async function run(browser,url,contextOptions={}) {
   await page.locator('[data-action="mode"][data-value="build"]').click();
   await page.locator('#part').selectOption('0');
   assert.match(await page.locator('#assembled').innerText(),/Le deseo mucha felicidad/);
+  await support.selectOption('sr-Latn');
+  assert.match(await page.locator('#assembled').innerText(),/Le deseo mucha felicidad.*Želim vam puno sreće/s);
+  await support.selectOption('ro');
+  assert.equal(await page.locator('#part').inputValue(),'0');
+  assert.match(await page.locator('#assembled').innerText(),/Le deseo mucha felicidad.*Vă doresc multă fericire/s);
+  await support.selectOption('en');
   await by(page,'add-line').click();
   await by(page,'next').click();
 
@@ -109,8 +128,15 @@ async function run(browser,url,contextOptions={}) {
   await addBank(page,0);
   await page.locator('[data-action="mode"][data-value="write"]').click();
   await page.locator('#draft').fill('Este año he leído mi primer libro en español.');
+  await page.locator('.composer details summary').first().click();
+  await support.selectOption('sr-Latn');
+  assert.equal(await page.locator('#draft').inputValue(),'Este año he leído mi primer libro en español.');
+  assert.match(await page.locator('.bank').innerText(),/sigurnije izražavam na španskom/);
+  await support.selectOption('ro');
+  assert.match(await page.locator('.bank').innerText(),/exprim cu mai multă încredere în spaniolă/);
   await by(page,'add-line').click();
   await by(page,'next').click();
+  await support.selectOption('en');
 
   await answerPractice(page,4);
   await addBank(page,1);
@@ -122,6 +148,11 @@ async function run(browser,url,contextOptions={}) {
   await page.locator('#connector').selectOption('porque');
   await page.locator('#nextPart').selectOption('0');
   assert.match(await page.locator('#assembled').innerText(),/I am looking forward to going for a walk/);
+  await support.selectOption('ro');
+  assert.match(await page.locator('#assembled').innerText(),/Abia aștept să mă plimb prin parc pentru că mă ajută să mă relaxez/);
+  await support.selectOption('sr-Latn');
+  assert.match(await page.locator('#assembled').innerText(),/Jedva čekam da prošetam parkom jer mi pomaže da se opustim/);
+  await support.selectOption('en');
   await by(page,'add-line').click();
   await by(page,'next').click();
 
@@ -141,7 +172,18 @@ async function run(browser,url,contextOptions={}) {
   await page.locator('[data-action="stage"][data-index="7"]').click();
   assert.match(await page.locator('#live-message').innerText(),/con mi hermana/);
   assert.match(await page.locator('.sentence-list').innerText(),/Your own wording/);
+  await page.locator('[data-review="0"]').check();
+  const savedMeaning=await page.evaluate(()=>reflectionItems()[0][1]);
+  await page.locator('#reflect0').selectOption(savedMeaning);
+  await support.selectOption('ro');
+  assert.equal(await page.locator('[data-review="0"]').isChecked(),true);
+  assert.equal(await page.locator('#reflect0').inputValue(),savedMeaning);
+  assert.match(await page.locator('#reflect0 option:checked').innerText(),/Vă doresc multă fericire/);
   await finishReview(page);
+  assert.match(await page.locator('[data-action="download"]').innerText(),/Descarcă PNG/);
+  const renderedCard=await page.locator('#postcard-canvas').evaluate(canvas=>canvas.toDataURL());
+  await support.selectOption('en');
+  assert.equal(await page.locator('#postcard-canvas').evaluate(canvas=>canvas.toDataURL()),renderedCard);
 
   const hashes=new Set();
   for (let i=0;i<8;i++) {
@@ -150,7 +192,11 @@ async function run(browser,url,contextOptions={}) {
   }
   assert.equal(hashes.size,8);
   const single=await png(page,'[data-action="download"][data-value="all"]');
+  await support.selectOption('sr-Latn');
+  assert.match(await by(page,'new').innerText(),/Napravi još jednu razglednicu/);
   await by(page,'new').click();
+  assert.match(await by(page,'adapt-card').innerText(),/Prilagodi ovu razglednicu/);
+  await support.selectOption('en');
   await by(page,'adapt-card').click();
   await page.locator('#recipient').selectOption('friend');
   await page.locator('#name').fill('Alex');
@@ -229,7 +275,7 @@ async function run(browser,url,contextOptions={}) {
   assert.deepEqual(errors,[]);
   assert.deepEqual(outside,[]);
   await context.close();
-  console.log(`PASS ${browser.browserType().name()}: 19 learning exercises, 3 vocabulary exercises, destinations and register, all 8 designs, short/long PNGs, collection, editing and session isolation`);
+  console.log(`PASS ${browser.browserType().name()} (English, Srpski and Română): 19 learning exercises, 3 vocabulary exercises, destinations and register, all 8 designs, short/long PNGs, collection, editing and session isolation`);
 }
 
 (async()=>{
